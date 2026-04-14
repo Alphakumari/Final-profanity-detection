@@ -1,0 +1,6 @@
+{
+  "vocab_size": 10000,
+  "max_len": 100,
+  "embed_dim": 128,
+  "threshold": 0.8000000000000002
+}

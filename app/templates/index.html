@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Profanity Detector</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="page">
+
+    <header>
+      <div class="logo">
+        <div class="logo-icon"></div>
+        <span>ProfanityGuard</span>
+      </div>
+      <span class="badge-model">BiLSTM · RNN</span>
+    </header>
+
+    <main>
+      <section class="hero">
+        <h1>Detect harmful text <span class="accent">instantly</span></h1>
+        <p>Powered by a Bidirectional LSTM trained on the Jigsaw dataset.</p>
+      </section>
+
+      <div class="card input-card">
+        <label for="text-input">Enter text to analyze</label>
+        <textarea id="text-input" rows="5"
+          placeholder="Type or paste a sentence here…"></textarea>
+        <div class="hint">Tip: press Ctrl + Enter to submit</div>
+        <button id="btn-analyze" onclick="analyze()">
+          <span id="btn-label">Analyze</span>
+          <div id="btn-spinner" class="spinner hidden"></div>
+        </button>
+      </div>
+
+      <div id="result-card" class="card result-card hidden">
+        <div id="verdict" class="verdict"></div>
+        <div class="score-section">
+          <div class="score-label">
+            <span>Toxicity score</span>
+            <span id="score-pct"></span>
+          </div>
+          <div class="bar-track">
+            <div id="score-bar" class="bar-fill"></div>
+          </div>
+        </div>
+        <div class="meta-row">
+          <span>Confidence: <strong id="confidence"></strong></span>
+          <span>Threshold: <strong id="threshold"></strong></span>
+        </div>
+      </div>
+
+      <div class="card batch-card">
+        <h2>Batch analysis</h2>
+        <p>Paste one sentence per line, then click Analyze All.</p>
+        <textarea id="batch-input" rows="6"
+          placeholder="Line 1&#10;Line 2&#10;Line 3"></textarea>
+        <button onclick="analyzeBatch()">Analyze All</button>
+        <div id="batch-results"></div>
+      </div>
+    </main>
+
+    <footer>
+      Built with Flask &amp; TensorFlow &nbsp;·&nbsp;
+      <a href="/health">API health</a>
+    </footer>
+  </div>
+
+  <script>
+    async function analyze() {
+      const text = document.getElementById('text-input').value.trim();
+      if (!text) return;
+      setLoading(true);
+      try {
+        const res  = await fetch('/predict', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({text})
+        });
+        const data = await res.json();
+        if (data.error) { alert(data.error); return; }
+        showResult(data);
+      } catch(e) {
+        alert('Request failed: ' + e.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function showResult(data) {
+      const card       = document.getElementById('result-card');
+      const verdict    = document.getElementById('verdict');
+      const bar        = document.getElementById('score-bar');
+      const scorePct   = document.getElementById('score-pct');
+      const confidence = document.getElementById('confidence');
+      const threshold  = document.getElementById('threshold');
+
+      const pct = Math.round(data.score * 100);
+      verdict.textContent  = data.label === 'profane' ? 'Profane' : 'Clean';
+      verdict.className    = 'verdict ' + data.label;
+      bar.style.width      = pct + '%';
+      bar.className        = 'bar-fill ' + data.label;
+      scorePct.textContent = pct + '%';
+      confidence.textContent = data.confidence;
+      threshold.textContent  = data.score.toFixed(4);
+
+      card.classList.remove('hidden');
+      card.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+    }
+
+    async function analyzeBatch() {
+      const raw   = document.getElementById('batch-input').value;
+      const texts = raw.split('\n').map(t => t.trim()).filter(Boolean);
+      if (!texts.length) return;
+
+      const res  = await fetch('/predict_batch', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({texts})
+      });
+      const data = await res.json();
+      if (data.error) { alert(data.error); return; }
+
+      const container = document.getElementById('batch-results');
+      container.innerHTML = data.results.map(r => `
+        <div class="batch-row ${r.label}">
+          <span class="batch-badge ${r.label}">${r.label}</span>
+          <span class="batch-text">${escHtml(r.text)}</span>
+          <span class="batch-score">${(r.score * 100).toFixed(1)}%</span>
+        </div>
+      `).join('');
+    }
+
+    function setLoading(on) {
+      document.getElementById('btn-label').classList.toggle('hidden', on);
+      document.getElementById('btn-spinner').classList.toggle('hidden', !on);
+      document.getElementById('btn-analyze').disabled = on;
+    }
+
+    function escHtml(t) {
+      return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('text-input').addEventListener('keydown', e => {
+        if (e.ctrlKey && e.key === 'Enter') analyze();
+      });
+    });
+  </script>
+</body>
+</html>
