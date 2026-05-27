@@ -1,0 +1,5 @@
+Model,Accuracy,F1,Precision,Recall,AUC-ROC,Inference_ms
+BiLSTM (ours),0.9496,0.8622,0.8703,0.8544,0.9818,2.16
+Linear SVM,0.9449,0.8406,0.9015,0.7874,0.9751,0.0
+Logistic Regression,0.9392,0.8153,0.9284,0.7268,0.9738,0.0
+Naive Bayes,0.9298,0.7876,0.8921,0.705,0.9565,0.0

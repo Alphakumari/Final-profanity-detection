@@ -2,17 +2,15 @@
 import os
 import sys
 
-# Allow importing from src/
 sys.path.insert(0, os.path.abspath(
     os.path.join(os.path.dirname(__file__), '..')))
 
 from flask import Blueprint, request, jsonify, render_template
 from src.predict import ProfanityDetector
 
-main = Blueprint('main', __name__)
-
-# Load model once at startup
+main      = Blueprint('main', __name__)
 _detector = None
+
 
 def get_detector():
     global _detector
@@ -24,7 +22,7 @@ def get_detector():
             tokenizer_path = os.path.join(base, 'tokenizer.pkl'),
             config_path    = os.path.join(base, 'model_config.json')
         )
-        print("Model loaded successfully.")
+        print("Model loaded.")
     return _detector
 
 
@@ -36,11 +34,10 @@ def index():
 @main.route('/predict', methods=['POST'])
 def predict():
     data = request.get_json(silent=True)
-    if not data or 'text' not in data or not data['text'].strip():
-        return jsonify({'error': 'Please provide a non-empty text field.'}), 400
+    if not data or not data.get('text', '').strip():
+        return jsonify({'error': 'Provide a non-empty text field.'}), 400
     try:
-        result = get_detector().predict(data['text'])
-        return jsonify(result)
+        return jsonify(get_detector().predict(data['text']))
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
@@ -48,8 +45,8 @@ def predict():
 @main.route('/predict_batch', methods=['POST'])
 def predict_batch():
     data = request.get_json(silent=True)
-    if not data or 'texts' not in data or not isinstance(data['texts'], list):
-        return jsonify({'error': 'Provide a JSON body: {"texts": [...]}'}), 400
+    if not data or not isinstance(data.get('texts'), list):
+        return jsonify({'error': 'Provide {"texts": [...]}'}), 400
     try:
         results = get_detector().predict_batch(data['texts'])
         return jsonify({'results': results, 'count': len(results)})
@@ -59,4 +56,4 @@ def predict_batch():
 
 @main.route('/health')
 def health():
-    return jsonify({'status': 'ok', 'model': 'ProfanityDetector_BiLSTM'})
+    return jsonify({'status': 'ok'})

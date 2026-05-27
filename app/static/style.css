@@ -231,3 +231,37 @@ footer {
 }
 footer a { color: var(--accent); text-decoration: none; }
 footer a:hover { text-decoration: underline; }
+/* ── Normalized input display ─────────────────────────── */
+.normalized-row {
+  margin-top: 14px;
+  padding: 10px 14px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 8px;
+  font-size: 13px;
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+
+.norm-label {
+  color: #92400e;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.norm-text {
+  color: #78350f;
+  font-family: monospace;
+  font-size: 13px;
+}
+
+/* ── Batch normalized hint ───────────────────────────── */
+.norm-hint {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  font-style: italic;
+  margin-top: 2px;
+}

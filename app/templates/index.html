@@ -14,20 +14,20 @@
         <div class="logo-icon"></div>
         <span>ProfanityGuard</span>
       </div>
-      <span class="badge-model">BiLSTM · RNN</span>
+      <span class="badge-model">BiLSTM · RNN · Obfuscation-aware</span>
     </header>
 
     <main>
       <section class="hero">
-        <h1>Detect harmful text <span class="accent">instantly</span></h1>
-        <p>Powered by a Bidirectional LSTM trained on the Jigsaw dataset.</p>
+        <h1>Detect toxic text — <span class="accent">even obfuscated</span></h1>
+        <p>Handles leet speak, symbols ($tupid → stupid), spacing tricks, and homoglyphs before classification.</p>
       </section>
 
       <div class="card input-card">
         <label for="text-input">Enter text to analyze</label>
-        <textarea id="text-input" rows="5"
-          placeholder="Type or paste a sentence here…"></textarea>
-        <div class="hint">Tip: press Ctrl + Enter to submit</div>
+        <textarea id="text-input" rows="4"
+          placeholder="Try: u r $tupid  or  f**k you  or  y0u m0r0n"></textarea>
+        <div class="hint">Ctrl + Enter to submit</div>
         <button id="btn-analyze" onclick="analyze()">
           <span id="btn-label">Analyze</span>
           <div id="btn-spinner" class="spinner hidden"></div>
@@ -36,6 +36,7 @@
 
       <div id="result-card" class="card result-card hidden">
         <div id="verdict" class="verdict"></div>
+
         <div class="score-section">
           <div class="score-label">
             <span>Toxicity score</span>
@@ -45,9 +46,15 @@
             <div id="score-bar" class="bar-fill"></div>
           </div>
         </div>
+
         <div class="meta-row">
           <span>Confidence: <strong id="confidence"></strong></span>
-          <span>Threshold: <strong id="threshold"></strong></span>
+          <span>Raw score: <strong id="raw-score"></strong></span>
+        </div>
+
+        <div id="normalized-row" class="normalized-row hidden">
+          <span class="norm-label">Normalized input:</span>
+          <span id="normalized-text" class="norm-text"></span>
         </div>
       </div>
 
@@ -55,7 +62,7 @@
         <h2>Batch analysis</h2>
         <p>Paste one sentence per line, then click Analyze All.</p>
         <textarea id="batch-input" rows="6"
-          placeholder="Line 1&#10;Line 2&#10;Line 3"></textarea>
+          placeholder="u r $tupid.&#10;you are dumb.&#10;this is not bad.&#10;f**k you&#10;hello world"></textarea>
         <button onclick="analyzeBatch()">Analyze All</button>
         <div id="batch-results"></div>
       </div>
@@ -94,7 +101,9 @@
       const bar        = document.getElementById('score-bar');
       const scorePct   = document.getElementById('score-pct');
       const confidence = document.getElementById('confidence');
-      const threshold  = document.getElementById('threshold');
+      const rawScore   = document.getElementById('raw-score');
+      const normRow    = document.getElementById('normalized-row');
+      const normText   = document.getElementById('normalized-text');
 
       const pct = Math.round(data.score * 100);
       verdict.textContent  = data.label === 'profane' ? 'Profane' : 'Clean';
@@ -103,7 +112,15 @@
       bar.className        = 'bar-fill ' + data.label;
       scorePct.textContent = pct + '%';
       confidence.textContent = data.confidence;
-      threshold.textContent  = data.score.toFixed(4);
+      rawScore.textContent   = data.score;
+
+      // Show normalized text if it differs from original
+      if (data.normalized && data.normalized !== data.text.toLowerCase()) {
+        normText.textContent = data.normalized;
+        normRow.classList.remove('hidden');
+      } else {
+        normRow.classList.add('hidden');
+      }
 
       card.classList.remove('hidden');
       card.scrollIntoView({behavior: 'smooth', block: 'nearest'});
@@ -114,22 +131,35 @@
       const texts = raw.split('\n').map(t => t.trim()).filter(Boolean);
       if (!texts.length) return;
 
-      const res  = await fetch('/predict_batch', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({texts})
-      });
-      const data = await res.json();
-      if (data.error) { alert(data.error); return; }
+      const btn = document.querySelector('.batch-card button');
+      btn.textContent = 'Analyzing...';
+      btn.disabled    = true;
 
-      const container = document.getElementById('batch-results');
-      container.innerHTML = data.results.map(r => `
-        <div class="batch-row ${r.label}">
-          <span class="batch-badge ${r.label}">${r.label}</span>
-          <span class="batch-text">${escHtml(r.text)}</span>
-          <span class="batch-score">${(r.score * 100).toFixed(1)}%</span>
-        </div>
-      `).join('');
+      try {
+        const res  = await fetch('/predict_batch', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({texts})
+        });
+        const data = await res.json();
+        if (data.error) { alert(data.error); return; }
+
+        const container = document.getElementById('batch-results');
+        container.innerHTML = data.results.map(r => {
+          const normHint = (r.normalized && r.normalized !== r.text.toLowerCase())
+            ? `<span class="norm-hint">→ "${escHtml(r.normalized)}"</span>`
+            : '';
+          return `
+            <div class="batch-row ${r.label}">
+              <span class="batch-badge ${r.label}">${r.label}</span>
+              <span class="batch-text">${escHtml(r.text)}${normHint}</span>
+              <span class="batch-score">${(r.score * 100).toFixed(1)}%</span>
+            </div>`;
+        }).join('');
+      } finally {
+        btn.textContent = 'Analyze All';
+        btn.disabled    = false;
+      }
     }
 
     function setLoading(on) {
@@ -143,9 +173,10 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-      document.getElementById('text-input').addEventListener('keydown', e => {
-        if (e.ctrlKey && e.key === 'Enter') analyze();
-      });
+      document.getElementById('text-input')
+        .addEventListener('keydown', e => {
+          if (e.ctrlKey && e.key === 'Enter') analyze();
+        });
     });
   </script>
 </body>
